@@ -594,6 +594,13 @@ dialog:focus,dialog:focus-visible{outline:none}
 .viewer .vbox{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;color:var(--cream)}
 .viewer img{display:block;width:auto;height:auto;max-width:min(360px,100%);max-height:70vh;max-height:70dvh;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 .vhelp{margin:0;font-size:.9rem;color:color-mix(in srgb,var(--cream) 80%,transparent)}
+/* her film (finale.mp4), played right in the calendar */
+.film{width:min(900px,calc(100% - 20px))}
+.film::backdrop{background:rgba(5,4,3,.97)}
+.fbox{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;color:var(--cream)}
+.fbox video{display:block;width:100%;max-height:78vh;max-height:78dvh;border-radius:10px;background:#000;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.fmiss{margin:24px 0 0;font-family:var(--hand);font-size:1.3rem}
+.tc-miss{margin-top:8px!important;max-width:240px;font-size:.72rem;line-height:1.3;color:#f2e6cc;opacity:.8}
 
 /* Naughty or Nice (Grinch green) */
 .stakes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1024,6 +1031,16 @@ canvas.catch{display:block;width:100%;height:300px;border-radius:12px;background
   </div>
 </dialog>
 
+<dialog class="pd film" id="film" tabindex="-1" aria-label="Your film">
+  <div class="door-wrap">
+    <div class="fbox">
+      <video id="fVid" controls preload="none"></video>   <!-- no playsinline: on an iPhone it opens in the full-screen player (turn sideways, AirPlay to the TV) -->
+      <p class="fmiss" id="fMiss" hidden>Your film's still in the edit suite. Check back soon!</p>
+      <button class="u-later" id="fClose" type="button">Close</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="pd globe-dlg" id="globeDlg" tabindex="-1" aria-label="Our snow globe">
   <div class="door-wrap">
     <div class="gbox">
@@ -1047,6 +1064,8 @@ canvas.catch{display:block;width:100%;height:300px;border-radius:12px;background
      t:'lock'   = clue in the box leads to a password, then a scratchcard ticket she can save
                   (code, emoji, title, detail, venue, time or stub, outcome, label)
      t:'reveal' = Christmas Day premiere                       (clip + poster, or photo; caption, video, credit)
+                  video: her film. Upload it next to the other files as finale.mp4 (under 25MB) whenever it's ready:
+                  until it's there, the Play button simply doesn't show. (A web link works here too.)
 */
 const TO = "Gill", FROM = "Luke", YEAR = 2026;
 const DAYS = [null,
@@ -1122,7 +1141,7 @@ const DAYS = [null,
  /* 24 */ {t:'lock', code:'COMFY', emoji:'🌙🎄', kick:"Your present is", title:"Cosy Christmas Pyjamas", detail:"For snuggling up on Christmas Eve", venue:"Check under the tree", stub:"Tonight", outcome:"Go and have a look under the tree.", label:"cosy",
    note:"It was chriiiiistmas eveeee babe. Did you know Kirsty MacColl died in a speed boat accident! ANYWAYYYY 1 more sleep till Xmas.",
    joke:["Why did the weird elf call in sick?", "'Cause he had mental elf problems."]},
- /* 25 */ {t:'reveal', clip:'photobot.mp4', poster:'photobot.jpg', photo:'photobot.gif', caption:"Courts Club, Manchester · 20.12.25", video:"https://www.youtube.com/watch?v=ZeyHl1tQeaQ", credit:"A Luke Bennett production",
+ /* 25 */ {t:'reveal', clip:'photobot.mp4', poster:'photobot.jpg', photo:'photobot.gif', caption:"Courts Club, Manchester · 20.12.25", video:'finale.mp4', credit:"A Luke Bennett production",
    note:"To my gorgeous fiancée,\n\nMerry Christmas! I hope you've enjoyed this year's calendar as much as I've enjoyed working on it for weeeeeks!\n\nI'll forever go above and beyond to show you how special you are and just how much you mean to me. The bar will forever be set high because it's the minimum you deserve. You make me so happy and you're the only present I need. I can't wait to marry you my love.",
    signOff:"Lots of love,\nLuke xxxxxxx", ps:"PS. If there was a Golden Retriever, I mean I'll take it, I don't wanna be rude!",
    joke:["Why did George Michael have chocolate on his trousers?", "Because he was careless with his Wispa."]}
@@ -2027,6 +2046,27 @@ function lockDone(d, c, act) {
   wireSave(act, d, c);
 }
 
+/* ---------- her film: finale.mp4 (DAYS[25].video), played in the calendar. Until the file's been uploaded, nothing offers it ---------- */
+const filmDlg = $('#film'), fVid = $('#fVid'), isLink = v => /^https?:/i.test(v || '');
+function filmReady() {   /* is the film there yet? (asks fresh every time, so it shows up as soon as you've uploaded it) */
+  const v = DAYS[25].video; if (!v) return Promise.resolve(false); if (isLink(v)) return Promise.resolve(true);
+  return fetch(v, {method:'HEAD', cache:'no-store'}).then(r => r.ok && !/text\/html/i.test(r.headers.get('content-type') || '')).catch(() => false);
+}
+function openFilm() {
+  const v = DAYS[25].video;
+  Object.keys(players).forEach(n => players[n].pause());   /* the music stops for the film */
+  if (isLink(v)) { window.open(v, '_blank', 'noopener'); return; }
+  $('#fMiss').hidden = true; fVid.hidden = false;
+  if (fVid.getAttribute('src') !== v) fVid.src = v;
+  showDlg(filmDlg);
+  try { fVid.currentTime = 0; } catch (e) {}
+  const pl = fVid.play(); if (pl) pl.catch(() => {});   /* straight from her tap, so phones let it play with sound */
+}
+fVid.addEventListener('error', () => { if (!filmDlg.open) return; fVid.hidden = true; $('#fMiss').hidden = false; });
+$('#fClose').onclick = () => filmDlg.close();
+filmDlg.addEventListener('click', e => { if (e.target === filmDlg) filmDlg.close(); });
+filmDlg.addEventListener('close', () => { fVid.pause(); syncMusic(); });   /* and comes back on afterwards */
+
 /* ---------- Christmas Day: the photo booth strip, then a premiere behind red curtains ---------- */
 function revealCard(d, c, first, act, cta) {
   act.innerHTML = c.photo ? polaroidAuto(c, first) : '';
@@ -2042,7 +2082,7 @@ function revealPanel(d, c, p) {
       <div class="marquee"><p class="mq-small">World premiere</p><p class="mq-title">${TO} &amp; ${FROM}</p><p class="mq-small">Christmas Day · One night only</p></div>
       <div class="screen">
         <div class="leader" id="leader"${done ? ' hidden' : ''}><span class="l-sweep" id="sweep"></span><span class="l-ring"></span><span class="l-cross"></span><b id="cnt">5</b></div>
-        <div class="titlecard" id="titlecard"${done ? '' : ' hidden'}><p class="tc-small">${c.credit || 'A ' + FROM + ' production'}</p><p class="tc-star">starring</p><p class="tc-title">${TO}</p><p class="tc-sub">as the love of my life</p><a class="play" id="playFilm" href="${c.video}" target="_blank" rel="noopener">${PLAY_ICON}<span>Play your film</span></a></div>
+        <div class="titlecard" id="titlecard"${done ? '' : ' hidden'}><p class="tc-small">${c.credit || 'A ' + FROM + ' production'}</p><p class="tc-star">starring</p><p class="tc-title">${TO}</p><p class="tc-sub">as the love of my life</p><button class="play" id="playFilm" type="button" hidden>${PLAY_ICON}<span>Play your film</span></button><p class="tc-miss" id="filmMiss" hidden>Add ${c.video} to the repo and her film plays here</p></div>
         <span class="grain"></span>
         <span class="curtain l"></span><span class="curtain r"></span><span class="pelmet"></span>
         <button class="tassel" id="tassel" type="button"${done ? ' hidden' : ''}>${TASSEL}<span class="tlabel">Pull to open</span></button>
@@ -2050,7 +2090,8 @@ function revealPanel(d, c, p) {
       <p class="popcorn">Popcorn at the ready!</p>
     </div>`;
   const cin = p.querySelector('#cinema'), tas = p.querySelector('#tassel');
-  p.querySelector('#playFilm').onclick = () => { Object.keys(players).forEach(n => players[n].pause()); sfx.chime(); };
+  const pf = p.querySelector('#playFilm'); pf.onclick = () => { sfx.chime(); openFilm(); };
+  filmReady().then(ok => { pf.hidden = !ok; p.querySelector('#filmMiss').hidden = ok || !TESTING; });
   tas.onclick = () => {
     if (cin.classList.contains('open')) return;
     tas.hidden = true; cin.classList.add('open'); state.film = true; save(); sfx.swoosh();
@@ -2133,7 +2174,7 @@ function decemberHTML() {
     <p class="dec-h">Naughty or Nice prizes</p><div class="dec-list">${nonItems}</div>
     <p class="dec-h">Golden tickets</p><div class="dec-list">${lockItems}</div>
     ${boothHTML()}
-    <div class="dec-btns"><button class="btn" type="button" id="decNotes">Read your love notes</button><button class="btn" type="button" id="decJokes">Your cracker jokes</button>${DAYS[25].video ? `<a class="btn ghost" id="decFilm" href="${DAYS[25].video}" target="_blank" rel="noopener">Watch your film again</a>` : ''}</div>
+    <div class="dec-btns"><button class="btn" type="button" id="decNotes">Read your love notes</button><button class="btn" type="button" id="decJokes">Your cracker jokes</button><button class="btn ghost" id="decFilm" type="button" hidden>Watch your film again</button></div>
     <p class="dec-h">Hidden secrets: ${found} of ${EGGS.length} found</p><div class="dec-list">${eggItems}</div>
     <p class="dec-end">Every door, every note, every terrible joke: all for you. ${FROM} x</p>
   </section>`;
@@ -2147,7 +2188,7 @@ function wireDecember() {
     cap.textContent = `${ord(d)} December: ${gotLine(d)}.`; fx([79 + (d % 5) * 2], 0, {dur:.3, vol:.07});
   });
   $('#decNotes').onclick = openNotes; $('#decJokes').onclick = openJokes;
-  const film = $('#decFilm'); if (film) film.onclick = () => Object.keys(players).forEach(k => players[k].pause());
+  const again = $('#decFilm'); again.onclick = openFilm; filmReady().then(ok => { again.hidden = !ok; });
   wireBooth();
 }
 
